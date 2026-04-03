@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zerodha × Behavioral Intelligence — Interactive Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    background: #DEDEDE;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 16px 60px;
+  }
+
+  .page-title {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .page-title h1 { font-size: 20px; font-weight: 700; color: #1a1a1a; letter-spacing: -0.3px; }
+  .page-title p { font-size: 12px; color: #888; margin-top: 5px; }
+  .header-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #E8F5E9; border: 1px solid #A5D6A7;
+    border-radius: 20px; padding: 4px 14px;
+    font-size: 12px; font-weight: 700; color: #2E7D32; margin-top: 8px;
+  }
+
+  /* PHONE */
+  .phone {
+    width: 360px;
+    background: #111;
+    border-radius: 50px;
+    padding: 13px;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.35), 0 8px 20px rgba(0,0,0,0.2);
+  }
+  .screen {
+    background: #fff;
+    border-radius: 38px;
+    overflow: hidden;
+    height: 740px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* STATUS BAR */
+  .status-bar {
+    padding: 12px 24px 5px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 700; color: #000;
+    flex-shrink: 0; background: #fff;
+    position: relative; z-index: 2;
+  }
+  .s-right { display: flex; gap: 4px; align-items: center; font-size: 11px; }
+
+  /* ── SCROLLABLE BODY ── */
+  .screen-body {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .screen-body::-webkit-scrollbar { display: none; }
+
+  /* ── SCREENS ── */
+  .view {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    min-height: 100%;
+    animation: fadeSlide 0.28s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  .view.active { display: flex; }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateX(22px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes fadeSlideLeft {
+    from { opacity: 0; transform: translateX(-22px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .view.back-anim { animation: fadeSlideLeft 0.25s cubic-bezier(0.22,1,0.36,1) both; }
+
+  /* ═══════════════════════════════
+     VIEW 1 — WATCHLIST
+  ═══════════════════════════════ */
+  .wl-header {
+    background: #fff;
+    padding: 4px 16px 0;
+    border-bottom: 0.5px solid #eee;
+    flex-shrink: 0;
+  }
+  .indices-row {
+    display: flex; gap: 16px; padding: 6px 0 8px;
+    font-size: 11px;
+  }
+  .index-item { }
+  .index-name { color: #888; font-weight: 600; font-size: 10px; }
+  .index-val { font-weight: 700; font-size: 13px; }
+  .index-val.red { color: #C62828; }
+  .index-change { font-size: 10px; color: #C62828; font-weight: 600; }
+
+  .wl-tabs { display: flex; padding: 0; border-bottom: 0.5px solid #eee; }
+  .wl-tab {
+    padding: 9px 16px; font-size: 13px; font-weight: 600;
+    color: #aaa; border-bottom: 2px solid transparent; cursor: pointer;
+  }
+  .wl-tab.active { color: #387ED1; border-bottom-color: #387ED1; }
+
+  .search-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    background: #F5F5F5; margin: 10px 14px 4px;
+    border-radius: 10px;
+  }
+  .search-bar span { font-size: 15px; color: #bbb; }
+  .search-bar input {
+    border: none; background: transparent; outline: none;
+    font-size: 13px; color: #555; flex: 1;
+  }
+  .search-count { font-size: 11px; color: #bbb; font-weight: 600; }
+
+  .stock-list { flex: 1; padding: 4px 0 80px; }
+  .stock-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 0.5px solid #f5f5f5;
+    cursor: pointer;
+    transition: background 0.12s;
+    position: relative;
+  }
+  .stock-row:hover { background: #fafeff; }
+  .stock-row:active { background: #EBF3FF; }
+
+  .stock-logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: #fff;
+    flex-shrink: 0;
+  }
+  .stock-info { flex: 1; min-width: 0; }
+  .stock-name { font-size: 14px; font-weight: 700; color: #1a1a1a; }
+  .stock-meta { font-size: 11px; color: #aaa; margin-top: 1px; }
+  .stock-right { text-align: right; flex-shrink: 0; }
+  .stock-price { font-size: 14px; font-weight: 700; color: #1a1a1a; }
+  .stock-change { font-size: 11px; font-weight: 700; margin-top: 2px; }
+  .stock-change.pos { color: #2E7D32; }
+  .stock-change.neg { color: #C62828; }
+
+  .bh-watch-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #E65100; position: absolute;
+    top: 12px; right: 16px;
+  }
+
+  .bottom-nav {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: #fff;
+    border-top: 0.5px solid #eee;
+    display: flex;
+    border-radius: 0 0 38px 38px;
+    overflow: hidden;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; padding: 8px 0 10px;
+    font-size: 10px; font-weight: 600; color: #bbb;
+    cursor: pointer; gap: 3px;
+  }
+  .nav-item.active { color: #387ED1; }
+  .nav-icon { font-size: 20px; line-height: 1; }
+
+  /* STOCK ACTION POPUP */
+  .action-popup {
+    position: absolute; bottom: 60px; left: 0; right: 0;
+    background: #fff;
+    border-radius: 20px 20px 0 0;
+    padding: 0 0 6px;
+    box-shadow: 0 -4px 30px rgba(0,0,0,0.12);
+    z-index: 20;
+    display: none;
+    animation: popUp 0.25s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  @keyframes popUp {
+    from { opacity:0; transform: translateY(30px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+  .action-popup.open { display: block; }
+  .popup-dim {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.3); z-index: 19; display: none;
+    border-radius: 38px;
+  }
+  .popup-dim.open { display: block; }
+
+  .popup-handle { width: 36px; height: 4px; background: #ddd; border-radius: 2px; margin: 10px auto 0; }
+  .popup-stock-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px 10px;
+  }
+  .popup-logo {
+    width: 40px; height: 40px; border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900; color: #fff;
+  }
+  .popup-name { font-size: 16px; font-weight: 800; color: #1a1a1a; }
+  .popup-exch { font-size: 13px; font-weight: 700; }
+  .popup-exch.pos { color: #2E7D32; }
+  .popup-exch.neg { color: #C62828; }
+
+  .popup-action-btns { display: flex; gap: 10px; padding: 4px 18px 10px; }
+  .popup-buy {
+    flex: 1; padding: 13px; border-radius: 12px;
+    background: #387ED1; color: #fff;
+    font-size: 15px; font-weight: 800; text-align: center;
+    cursor: pointer; border: none;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .popup-buy:active { transform: scale(0.97); }
+  .popup-sell {
+    flex: 1; padding: 13px; border-radius: 12px;
+    background: #C62828; color: #fff;
+    font-size: 15px; font-weight: 800; text-align: center;
+    cursor: pointer; border: none;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .popup-sell:active { transform: scale(0.97); }
+
+  .popup-links { display: flex; justify-content: space-around; padding: 4px 18px 8px; border-top: 0.5px solid #f5f5f5; padding-top: 10px; }
+  .popup-link { font-size: 13px; color: #387ED1; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+
+  /* ═══════════════════════════════
+     VIEW 2 — ORDER SCREEN
+  ═══════════════════════════════ */
+  .order-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 18px 12px;
+    border-bottom: 0.5px solid #eee;
+    flex-shrink: 0;
+  }
+  .back-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #f5f5f5;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; color: #387ED1; cursor: pointer; flex-shrink: 0;
+  }
+  .order-header-info { flex: 1; }
+  .order-title { font-size: 16px; font-weight: 800; color: #1a1a1a; }
+  .order-type-badge {
+    display: inline-block; font-size: 11px; font-weight: 800;
+    padding: 2px 8px; border-radius: 6px; margin-top: 2px;
+  }
+  .order-type-badge.buy { background: #E3F2FD; color: #1565C0; }
+  .order-type-badge.sell { background: #FCE4EC; color: #B71C1C; }
+
+  .exch-row { display: flex; gap: 8px; padding: 10px 18px 4px; }
+  .exch-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-radius: 20px;
+    font-size: 13px; font-weight: 700; border: 1.5px solid #387ED1;
+    cursor: pointer;
+  }
+  .exch-chip.active { background: #387ED1; color: #fff; }
+  .exch-chip.inactive { color: #666; border-color: #ddd; }
+  .e-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .exch-chip.active .e-dot { background: #fff; }
+  .exch-chip.inactive .e-dot { background: #bbb; }
+
+  .order-tabs { display: flex; padding: 0 18px; border-bottom: 0.5px solid #eee; }
+  .order-tab {
+    padding: 9px 13px; font-size: 13px; font-weight: 600;
+    color: #bbb; border-bottom: 2px solid transparent; cursor: pointer;
+  }
+  .order-tab.active { color: #387ED1; border-bottom-color: #387ED1; }
+
+  .order-body { padding: 16px 18px; flex: 1; }
+  .field-label { font-size: 13px; font-weight: 700; color: #1a1a1a; margin-bottom: 8px; }
+  .input-row {
+    border: 1.5px solid #e8e8e8; border-radius: 10px;
+    padding: 11px 14px; display: flex;
+    justify-content: space-between; align-items: center;
+    margin-bottom: 14px; font-size: 16px; color: #1a1a1a;
+    background: #fff;
+  }
+  .input-row.muted { background: #f8f8f8; color: #bbb; }
+  .input-arrows { color: #387ED1; font-size: 16px; }
+
+  .radio-row { display: flex; gap: 20px; justify-content: flex-end; padding: 2px 0 12px; }
+  .radio-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #666; cursor: pointer; }
+  .r-dot { width: 17px; height: 17px; border-radius: 50%; border: 2px solid #ddd; display: flex; align-items: center; justify-content: center; }
+  .r-dot.on { border-color: #387ED1; }
+  .r-inner { width: 9px; height: 9px; border-radius: 50%; background: #387ED1; }
+
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 0; border-bottom: 0.5px solid #f5f5f5;
+  }
+  .tog-label { font-size: 14px; font-weight: 600; color: #1a1a1a; display: flex; align-items: center; gap: 6px; }
+  .info-dot {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 1.5px solid #ccc; color: #ccc;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-style: italic;
+  }
+  .tog { width: 40px; height: 22px; background: #e0e0e0; border-radius: 11px; position: relative; cursor: pointer; }
+  .tog-thumb { width: 18px; height: 18px; background: #fff; border-radius: 50%; position: absolute; top: 2px; left: 2px; box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
+
+  .order-bottom {
+    border-top: 0.5px solid #eee;
+    padding: 10px 18px 14px;
+    flex-shrink: 0;
+  }
+  .amt-row { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-bottom: 10px; }
+  .amt-blue { color: #387ED1; font-weight: 700; }
+  .swipe-btn {
+    background: #387ED1; border-radius: 30px;
+    display: flex; align-items: center; padding: 11px 18px; gap: 12px;
+    cursor: pointer; transition: transform 0.1s;
+    border: none; width: 100%;
+  }
+  .swipe-btn.sell-btn { background: #C62828; }
+  .swipe-btn:active { transform: scale(0.98); }
+  .swipe-circle {
+    width: 34px; height: 34px; background: rgba(255,255,255,0.22);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 18px; flex-shrink: 0;
+  }
+  .swipe-text { color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 0.5px; }
+
+  /* ═══════════════════════════════
+     INTERVENTION OVERLAY
+  ═══════════════════════════════ */
+  .intervention-overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.52);
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    justify-content: flex-end;
+    animation: dimIn 0.2s ease both;
+  }
+  @keyframes dimIn { from { opacity:0; } to { opacity:1; } }
+  .intervention-overlay.open { display: flex; }
+
+  .bi-sheet {
+    background: #fff;
+    border-radius: 22px 22px 0 0;
+    padding-bottom: 12px;
+    animation: sheetUp 0.32s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  @keyframes sheetUp {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+
+  .bi-handle { width: 38px; height: 4px; background: #ddd; border-radius: 2px; margin: 12px auto 0; }
+  .bi-head { padding: 14px 18px 0; display: flex; align-items: flex-start; gap: 11px; }
+  .bi-icon {
+    width: 40px; height: 40px; border-radius: 11px;
+    background: #FFF3E0; display: flex; align-items: center;
+    justify-content: center; font-size: 22px; flex-shrink: 0;
+  }
+  .bi-icon.fomo { background: #E8F5E9; }
+  .bi-head-text { }
+  .bi-title { font-size: 15px; font-weight: 800; color: #1a1a1a; line-height: 1.3; }
+  .bi-sub { font-size: 12px; color: #E65100; font-weight: 700; margin-top: 3px; }
+  .bi-sub.fomo { color: #2E7D32; }
+
+  .bi-alert {
+    display: flex; align-items: center; gap: 7px;
+    background: #FFF3E0; border: 1px solid #FFCC80; border-radius: 9px;
+    padding: 7px 13px; margin: 10px 18px 0;
+  }
+  .bi-alert.fomo { background: #E8F5E9; border-color: #A5D6A7; }
+  .bi-alert-txt { font-size: 12px; color: #BF360C; font-weight: 700; }
+  .bi-alert-txt.fomo { color: #1B5E20; }
+
+  .bi-stats {
+    margin: 10px 18px 0;
+    background: #FAFAFA; border-radius: 11px;
+    padding: 11px 13px; border: 0.5px solid #eee;
+  }
+  .bi-stats-head { font-size: 10px; font-weight: 800; color: #bbb; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .bi-stat-row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .bi-stat-l { font-size: 12px; color: #666; }
+  .bi-stat-r { font-size: 12px; font-weight: 800; }
+  .red-val { color: #C62828; }
+  .green-val { color: #2E7D32; }
+  .orange-val { color: #E65100; }
+
+  .bi-nudge {
+    margin: 10px 18px 0;
+    background: #E8F5E9; border-radius: 11px;
+    padding: 11px 13px; border-left: 3px solid #43A047;
+  }
+  .bi-nudge.panic { background: #FFF8E1; border-left-color: #FFA000; }
+  .bi-nudge-text { font-size: 12px; color: #1B5E20; line-height: 1.55; }
+  .bi-nudge.panic .bi-nudge-text { color: #4E342E; }
+
+  .bi-chart { margin: 10px 18px 0; }
+  .bi-chart-label { font-size: 10px; font-weight: 800; color: #bbb; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .bi-bars { display: flex; gap: 5px; align-items: flex-end; height: 50px; }
+  .bi-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .bi-bar { width: 100%; border-radius: 3px 3px 0 0; }
+  .bi-bar-lbl { font-size: 8.5px; color: #aaa; text-align: center; line-height: 1.3; }
+
+  .bi-actions { display: flex; gap: 8px; padding: 12px 18px 4px; }
+  .bi-btn {
+    flex: 1; padding: 12px 6px; border-radius: 11px;
+    font-size: 12px; font-weight: 800; text-align: center;
+    cursor: pointer; border: none; transition: transform 0.1s;
+  }
+  .bi-btn:active { transform: scale(0.97); }
+  .bi-cancel { background: #f5f5f5; color: #555; border: 1px solid #e8e8e8; }
+  .bi-wait { background: #2E7D32; color: #fff; }
+  .bi-proceed-sell { background: #fff; color: #C62828; border: 1.5px solid #FFCDD2; }
+  .bi-proceed-buy { background: #fff; color: #1565C0; border: 1.5px solid #BBDEFB; }
+  .bi-proceed-fomo { background: #fff; color: #1565C0; border: 1.5px solid #BBDEFB; }
+
+  .bi-footer { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 18px 2px; }
+  .bi-footer-txt { font-size: 10px; color: #ccc; }
+  .bi-footer-link { font-size: 10px; color: #387ED1; cursor: pointer; font-weight: 600; }
+
+  /* ═══════════════════════════════
+     COOL-OFF OVERLAY
+  ═══════════════════════════════ */
+  .cooloff-overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.72);
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px;
+    animation: dimIn 0.25s ease both;
+    border-radius: 38px;
+  }
+  .cooloff-overlay.open { display: flex; }
+
+  .cooloff-card {
+    background: #fff;
+    border-radius: 22px;
+    padding: 26px 22px 20px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: sheetUp 0.35s cubic-bezier(0.22,1,0.36,1) both;
+  }
+
+  .cooloff-severity-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 10px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.6px;
+    margin-bottom: 14px;
+  }
+  .severity-high { background: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; }
+  .severity-medium { background: #FFF3E0; color: #E65100; border: 1px solid #FFE0B2; }
+  .severity-low { background: #F3E5F5; color: #6A1B9A; border: 1px solid #E1BEE7; }
+
+  .cooloff-ring-wrap {
+    position: relative;
+    width: 90px; height: 90px;
+    margin: 0 auto 16px;
+  }
+  .cooloff-ring-svg {
+    width: 90px; height: 90px;
+    transform: rotate(-90deg);
+  }
+  .cooloff-track {
+    fill: none; stroke: #f0f0f0; stroke-width: 7;
+  }
+  .cooloff-progress {
+    fill: none; stroke-width: 7;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s;
+  }
+  .cooloff-ring-center {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 24px; font-weight: 900; color: #1a1a1a;
+    line-height: 1;
+  }
+  .cooloff-ring-label {
+    font-size: 9px; font-weight: 700; color: #aaa;
+    margin-top: 2px; display: block;
+  }
+
+  .cooloff-headline {
+    font-size: 15px; font-weight: 800; color: #1a1a1a;
+    line-height: 1.35; margin-bottom: 8px;
+  }
+  .cooloff-subtext {
+    font-size: 12px; color: #888; line-height: 1.55;
+    margin-bottom: 18px;
+  }
+
+  .cooloff-tip {
+    background: #F8F9FA; border-radius: 11px;
+    padding: 11px 13px; margin-bottom: 18px;
+    display: flex; gap: 9px; align-items: flex-start; text-align: left;
+  }
+  .cooloff-tip-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .cooloff-tip-text { font-size: 11px; color: #555; line-height: 1.5; font-weight: 600; }
+
+  .cooloff-cancel-btn {
+    width: 100%; padding: 13px;
+    border-radius: 12px; border: 1.5px solid #e8e8e8;
+    background: #fff; color: #555; font-size: 13px; font-weight: 800;
+    cursor: pointer; margin-bottom: 8px;
+    transition: background 0.15s;
+  }
+  .cooloff-cancel-btn:hover { background: #f5f5f5; }
+
+  .cooloff-proceed-btn {
+    width: 100%; padding: 13px;
+    border-radius: 12px; border: none;
+    font-size: 13px; font-weight: 800; cursor: pointer;
+    transition: opacity 0.3s, background 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .cooloff-proceed-btn.locked {
+    background: #e8e8e8; color: #bbb; cursor: not-allowed;
+  }
+  .cooloff-proceed-btn.unlocked-sell {
+    background: #C62828; color: #fff; cursor: pointer;
+  }
+  .cooloff-proceed-btn.unlocked-buy {
+    background: #1565C0; color: #fff; cursor: pointer;
+  }
+
+  .cooloff-proceed-fill {
+    position: absolute; top: 0; left: 0; bottom: 0;
+    background: rgba(255,255,255,0.12);
+    transition: width 1s linear;
+    pointer-events: none;
+  }
+
+  /* ── PREDICTION PANEL ── */
+  .bi-prediction { margin: 10px 18px 0; }
+  .bi-pred-label {
+    font-size: 10px; font-weight: 800; color: #bbb;
+    text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 7px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .bi-pred-label span { color: #387ED1; }
+  .bi-pred-cols { display: flex; gap: 7px; }
+  .pred-card {
+    flex: 1; border-radius: 11px; padding: 10px 11px 9px;
+    border: 1.5px solid transparent;
+    position: relative; overflow: hidden;
+    cursor: pointer; transition: border-color 0.15s;
+  }
+  .pred-card.hold-card { background: #F1F8E9; border-color: #C5E1A5; }
+  .pred-card.act-card  { background: #FFF3E0; border-color: #FFCC80; }
+  .pred-card.act-card.sell { background: #FBE9E7; border-color: #FFAB91; }
+  .pred-card.act-card.buy-act { background: #E8F5E9; border-color: #A5D6A7; }
+  .pred-card-head { font-size: 10px; font-weight: 800; margin-bottom: 5px; letter-spacing: 0.2px; }
+  .hold-card .pred-card-head { color: #33691E; }
+  .act-card .pred-card-head  { color: #BF360C; }
+  .act-card.sell .pred-card-head  { color: #BF360C; }
+  .act-card.buy-act .pred-card-head { color: #1B5E20; }
+
+  /* sparkline svg */
+  .pred-spark { display: block; width: 100%; height: 32px; margin: 4px 0; overflow: visible; }
+
+  .pred-outcome { font-size: 11px; font-weight: 800; margin-top: 3px; }
+  .hold-card .pred-outcome { color: #2E7D32; }
+  .act-card .pred-outcome   { color: #E65100; }
+  .act-card.sell .pred-outcome { color: #C62828; }
+  .act-card.buy-act .pred-outcome { color: #2E7D32; }
+  .pred-outcome-sub { font-size: 10px; color: #888; margin-top: 1px; line-height: 1.3; }
+  .pred-confidence {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: rgba(255,255,255,0.6); border-radius: 6px;
+    padding: 2px 6px; font-size: 9px; font-weight: 800;
+    color: #555; margin-top: 5px;
+  }
+  .conf-dot { width: 5px; height: 5px; border-radius: 50%; background: #aaa; }
+
+  /* ═══════════════════════════════
+     VIEW 3 — CONFIRMATION
+  ═══════════════════════════════ */
+  .confirm-view {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; padding: 28px 24px;
+    text-align: center;
+  }
+  .confirm-circle {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: #E8F5E9; display: flex; align-items: center;
+    justify-content: center; font-size: 40px; margin-bottom: 20px;
+    border: 3px solid #A5D6A7;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .confirm-circle.sell-confirm { background: #FCE4EC; border-color: #F48FB1; }
+  @keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .confirm-title { font-size: 22px; font-weight: 800; color: #1a1a1a; letter-spacing: -0.5px; }
+  .confirm-sub { font-size: 13px; color: #888; margin-top: 8px; line-height: 1.6; }
+  .confirm-card {
+    width: 100%; background: #FAFAFA; border: 0.5px solid #eee;
+    border-radius: 14px; padding: 16px; margin-top: 20px; text-align: left;
+  }
+  .conf-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 0.5px solid #f0f0f0; }
+  .conf-row:last-child { border-bottom: none; }
+  .conf-lbl { font-size: 12px; color: #aaa; }
+  .conf-val { font-size: 12px; font-weight: 800; color: #1a1a1a; }
+  .conf-val.green { color: #2E7D32; }
+  .conf-val.red { color: #C62828; }
+  .post-reflection {
+    width: 100%; background: #E8F5E9; border: 1px solid #C8E6C9;
+    border-radius: 14px; padding: 14px; margin-top: 14px; text-align: left;
+  }
+  .pr-head { font-size: 11px; font-weight: 800; color: #2E7D32; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+  .pr-text { font-size: 12px; color: #1B5E20; line-height: 1.5; }
+  .done-btn {
+    width: 100%; padding: 14px; border-radius: 13px;
+    background: #387ED1; color: #fff; font-size: 15px; font-weight: 800;
+    border: none; cursor: pointer; margin-top: 18px;
+    transition: transform 0.1s;
+  }
+  .done-btn:active { transform: scale(0.98); }
+</style>
+</head>
+<body>
+
+<div class="page-title">
+  <h1>Zerodha × Behavioral Intelligence</h1>
+  <p>Tap a stock → Buy or Sell → See the intervention in action</p>
+  <div class="header-badge">🧠 Interactive Demo · Try it</div>
+</div>
+
+<div class="phone">
+  <div class="screen" id="mainScreen">
+    <div class="status-bar">
+      9:41
+      <div class="s-right">🔒 5G+ 🔋</div>
+    </div>
+
+    <div class="screen-body" id="screenBody">
+
+      <!-- ════════════════════════
+           VIEW 1 — WATCHLIST
+      ════════════════════════ -->
+      <div class="view active" id="view-watchlist">
+        <div class="wl-header">
+          <div class="indices-row">
+            <div class="index-item">
+              <div class="index-name">NIFTY 50</div>
+              <div class="index-val red">22,940.45</div>
+              <div class="index-change">−366.00 (−1.57%)</div>
+            </div>
+            <div class="index-item">
+              <div class="index-name">NIFTY BANK</div>
+              <div class="index-val red">52,522.60</div>
+              <div class="index-change">−1,185.50 (−2.21%)</div>
+            </div>
+          </div>
+          <div class="wl-tabs">
+            <div class="wl-tab active">Watchlist 1</div>
+            <div class="wl-tab">Watchlist 2</div>
+            <div class="wl-tab">Watchlist 3</div>
+          </div>
+        </div>
+
+        <div class="search-bar">
+          <span>🔍</span>
+          <input type="text" placeholder="Search & add" readonly>
+          <span class="search-count">29/250</span>
+        </div>
+
+        <div class="stock-list" id="stockList">
+          <!-- Stocks injected by JS -->
+        </div>
+
+        <div class="bottom-nav">
+          <div class="nav-item active"><div class="nav-icon">📊</div>Watchlist</div>
+          <div class="nav-item"><div class="nav-icon">💼</div>Holdings</div>
+          <div class="nav-item"><div class="nav-icon">📋</div>Orders</div>
+          <div class="nav-item"><div class="nav-icon">👤</div>Profile</div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════
+           VIEW 2 — ORDER
+      ════════════════════════ -->
+      <div class="view" id="view-order">
+        <div class="order-header">
+          <div class="back-btn" onclick="goBack()">‹</div>
+          <div class="order-header-info">
+            <div class="order-title" id="orderTitle">ONGC</div>
+            <span class="order-type-badge buy" id="orderBadge">BUY</span>
+          </div>
+          <div style="font-size:22px;color:#ddd;line-height:1">⋮</div>
+        </div>
+
+        <div class="exch-row">
+          <div class="exch-chip active"><div class="e-dot"></div> NSE <span id="orderNsePrice">₹279.20</span></div>
+          <div class="exch-chip inactive"><div class="e-dot"></div> BSE <span id="orderBsePrice">₹279.15</span></div>
+        </div>
+
+        <div class="order-tabs">
+          <div class="order-tab active">Regular</div>
+          <div class="order-tab">MTF</div>
+          <div class="order-tab">Iceberg</div>
+          <div class="order-tab">Cover</div>
+        </div>
+
+        <div class="order-body">
+          <div class="field-label">Quantity</div>
+          <div class="input-row">
+            <span id="orderQty">1</span>
+            <span class="input-arrows">⇄</span>
+          </div>
+          <div class="field-label">Market <span style="font-size:11px;color:#ccc;font-weight:400">✏</span></div>
+          <div class="input-row muted">
+            <span>0.00</span>
+            <span class="input-arrows">⇄</span>
+          </div>
+          <div class="radio-row">
+            <div class="radio-item"><div class="r-dot"></div> Intraday</div>
+            <div class="radio-item"><div class="r-dot on"><div class="r-inner"></div></div> Longterm</div>
+          </div>
+          <div class="toggle-row">
+            <div class="tog-label">Stoploss <div class="info-dot">i</div></div>
+            <div class="tog"><div class="tog-thumb"></div></div>
+          </div>
+          <div class="toggle-row">
+            <div class="tog-label">GTT <div class="info-dot">i</div></div>
+            <div class="tog"><div class="tog-thumb"></div></div>
+          </div>
+          <div class="toggle-row">
+            <div class="tog-label">Market protection <div class="info-dot">i</div></div>
+            <div class="tog"><div class="tog-thumb"></div></div>
+          </div>
+        </div>
+
+        <div class="order-bottom">
+          <div class="amt-row">
+            <span>Amount <span class="amt-blue" id="orderAmt">₹279.25</span> + <span class="amt-blue" id="orderFee">₹0.29</span></span>
+            <span>Avail. ₹42,580</span>
+          </div>
+          <button class="swipe-btn" id="swipeBtn" onclick="triggerIntervention()">
+            <div class="swipe-circle">›</div>
+            <div class="swipe-text" id="swipeText">SWIPE TO BUY</div>
+          </button>
+        </div>
+
+        <!-- INTERVENTION OVERLAY -->
+        <div class="intervention-overlay" id="interventionOverlay">
+          <div class="bi-sheet">
+            <div class="bi-handle"></div>
+            <div class="bi-head">
+              <div class="bi-icon" id="biIcon">⚠️</div>
+              <div class="bi-head-text">
+                <div class="bi-title" id="biTitle">Hold on — unusual activity detected</div>
+                <div class="bi-sub" id="biSub">Behavioral signal: possible panic sell</div>
+              </div>
+            </div>
+
+            <div class="bi-alert" id="biAlert">
+              <span style="font-size:15px" id="biAlertEmoji">📉</span>
+              <span class="bi-alert-txt" id="biAlertTxt">Nifty −1.57% · You're selling 3.2× your avg</span>
+            </div>
+
+            <div class="bi-stats">
+              <div class="bi-stats-head">Why this was flagged</div>
+              <div id="biStatRows"></div>
+            </div>
+
+            <div class="bi-nudge" id="biNudge">
+              <div class="bi-nudge-text" id="biNudgeTxt"></div>
+            </div>
+
+            <div class="bi-chart" id="biChartWrap">
+              <div class="bi-chart-label" id="biChartLabel">Past corrections — recovery</div>
+              <div class="bi-bars" id="biBars"></div>
+            </div>
+
+            <div class="bi-prediction" id="biPrediction" style="display:none;">
+              <div class="bi-pred-label">🔮 What could happen if you… <span>AI estimate</span></div>
+              <div class="bi-pred-cols" id="biPredCols"></div>
+            </div>
+
+            <div class="bi-actions" id="biActions"></div>
+
+            <div class="bi-footer">
+              <span class="bi-footer-txt">Powered by Behavioral Intelligence ·</span>
+              <span class="bi-footer-link" onclick="closeIntervention()">Turn off</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════
+           VIEW 3 — CONFIRMATION
+      ════════════════════════ -->
+      <div class="view" id="view-confirm">
+        <div class="confirm-view">
+          <div class="confirm-circle" id="confirmCircle">✅</div>
+          <div class="confirm-title" id="confirmTitle">Order Placed!</div>
+          <div class="confirm-sub" id="confirmSub">Your buy order for ONGC has been submitted to NSE.</div>
+          <div class="confirm-card">
+            <div class="conf-row"><span class="conf-lbl">Stock</span><span class="conf-val" id="confStock">ONGC</span></div>
+            <div class="conf-row"><span class="conf-lbl">Type</span><span class="conf-val green" id="confType">BUY — Market</span></div>
+            <div class="conf-row"><span class="conf-lbl">Qty</span><span class="conf-val" id="confQty">1 share</span></div>
+            <div class="conf-row"><span class="conf-lbl">Price</span><span class="conf-val" id="confPrice">₹279.20</span></div>
+            <div class="conf-row"><span class="conf-lbl">Total amount</span><span class="conf-val" id="confAmt">₹279.49</span></div>
+            <div class="conf-row"><span class="conf-lbl">Order ID</span><span class="conf-val" style="color:#aaa">241127000123</span></div>
+          </div>
+          <div class="post-reflection" id="postReflection">
+            <div class="pr-head">🧠 Post-trade reflection</div>
+            <div class="pr-text" id="prText">This trade aligns with your long-term wealth goal. ONGC has been in your watchlist for 3 months. Well-timed, calm decision.</div>
+          </div>
+          <button class="done-btn" onclick="showWatchlist()">Back to Watchlist</button>
+        </div>
+      </div>
+
+    </div><!-- end screen-body -->
+
+    <!-- COOL-OFF OVERLAY -->
+    <div class="cooloff-overlay" id="cooloffOverlay">
+      <div class="cooloff-card">
+        <div class="cooloff-severity-badge severity-high" id="cooloffBadge">🔴 High-risk override</div>
+
+        <div class="cooloff-ring-wrap">
+          <svg class="cooloff-ring-svg" viewBox="0 0 90 90">
+            <circle class="cooloff-track" cx="45" cy="45" r="38"/>
+            <circle class="cooloff-progress" id="cooloffRing" cx="45" cy="45" r="38"
+              stroke="#C62828"
+              stroke-dasharray="238.76"
+              stroke-dashoffset="0"/>
+          </svg>
+          <div class="cooloff-ring-center">
+            <span id="cooloffSeconds">30</span>
+            <span class="cooloff-ring-label">seconds</span>
+          </div>
+        </div>
+
+        <div class="cooloff-headline" id="cooloffHeadline">
+          30-second cool-off period
+        </div>
+        <div class="cooloff-subtext" id="cooloffSubtext">
+          You're overriding a behavioral alert. A brief pause is required before this order goes through.
+        </div>
+
+        <div class="cooloff-tip" id="cooloffTip">
+          <div class="cooloff-tip-icon">💡</div>
+          <div class="cooloff-tip-text" id="cooloffTipText">
+            Studies show 78% of panic-sell overrides are regretted within 48 hours. Use this time to breathe.
+          </div>
+        </div>
+
+        <button class="cooloff-cancel-btn" onclick="cancelCooloff()">← Go back to analysis</button>
+        <button class="cooloff-proceed-btn locked" id="cooloffProceedBtn" onclick="proceedAfterCooloff()">
+          <div class="cooloff-proceed-fill" id="cooloffFill"></div>
+          <span id="cooloffProceedLabel">Confirm in 30s...</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- STOCK ACTION POPUP (Watchlist) -->
+    <div class="popup-dim" id="popupDim" onclick="closePopup()"></div>
+    <div class="action-popup" id="actionPopup">
+      <div class="popup-handle"></div>
+      <div class="popup-stock-row">
+        <div class="popup-logo" id="popupLogo">ONG</div>
+        <div>
+          <div class="popup-name" id="popupName">ONGC</div>
+          <div class="popup-exch pos" id="popupExch">NSE ₹279.20 · +3.33%</div>
+        </div>
+      </div>
+      <div class="popup-action-btns">
+        <button class="popup-buy" onclick="openOrder('buy')">BUY</button>
+        <button class="popup-sell" onclick="openOrder('sell')">SELL</button>
+      </div>
+      <div class="popup-links">
+        <div class="popup-link" onclick="closePopup()">📊 View chart</div>
+        <div class="popup-link" onclick="closePopup()">📋 Option chain</div>
+        <div class="popup-link" onclick="closePopup()">🔔 Set alert</div>
+      </div>
+    </div>
+
+  </div><!-- end screen -->
+</div>
+
+<script>
+const STOCKS = [
+  { sym:'ONGC',  name:'Oil & Natural Gas',    abbr:'ONG', color:'#2D6A3A', price:'279.20',  bse:'279.15',  chg:'+9.00',  pct:'+3.33%', pos:true,  biType:'panic_sell',   vol:50 },
+  { sym:'HDFC',  name:'HDFC Bank Ltd.',        abbr:'HDF', color:'#0D47A1', price:'1,642.50',bse:'1,641.80',chg:'-28.30', pct:'-1.69%', pos:false, biType:'panic_sell',   vol:20 },
+  { sym:'INFY',  name:'Infosys Limited',       abbr:'INF', color:'#C62828', price:'1,476.30',bse:'1,476.00',chg:'-22.80', pct:'-1.52%', pos:false, biType:'panic_sell',   vol:15 },
+  { sym:'RELIANCE',name:'Reliance Industries', abbr:'REL', color:'#1565C0', price:'2,834.70',bse:'2,834.20',chg:'+42.50', pct:'+1.52%', pos:true,  biType:'fomo_buy',     vol:10 },
+  { sym:'TCS',   name:'Tata Consultancy',      abbr:'TCS', color:'#4A148C', price:'3,921.00',bse:'3,920.50',chg:'-61.50', pct:'-1.55%', pos:false, biType:'mild',         vol:8  },
+  { sym:'WIPRO', name:'Wipro Limited',         abbr:'WIP', color:'#E65100', price:'456.80',  bse:'456.60',  chg:'-8.40',  pct:'-1.80%', pos:false, biType:'panic_sell',   vol:60 },
+  { sym:'BAJFINANCE',name:'Bajaj Finance',     abbr:'BAJ', color:'#37474F', price:'6,782.45',bse:'6,781.00',chg:'+112.30',pct:'+1.68%', pos:true,  biType:'fomo_buy',     vol:5  },
+  { sym:'SUNPHARMA',name:'Sun Pharmaceutical', abbr:'SUN', color:'#00695C', price:'1,289.60',bse:'1,289.00',chg:'+18.90', pct:'+1.49%', pos:true,  biType:'mild',         vol:25 },
+];
+
+let activeStock = null;
+let activeOrderType = 'buy';
+let activeInterventionType = 'panic_sell';
+
+function buildStockList() {
+  const list = document.getElementById('stockList');
+  list.innerHTML = STOCKS.map((s, i) => `
+    <div class="stock-row" onclick="openPopup(${i})">
+      <div class="stock-logo" style="background:${s.color}">${s.abbr}</div>
+      <div class="stock-info">
+        <div class="stock-name">${s.sym}</div>
+        <div class="stock-meta">${s.name} · NSE</div>
+      </div>
+      <div class="stock-right">
+        <div class="stock-price">₹${s.price}</div>
+        <div class="stock-change ${s.pos?'pos':'neg'}">${s.chg} (${s.pct})</div>
+      </div>
+      ${s.biType !== 'mild' ? `<div class="bh-watch-dot"></div>` : ''}
+    </div>
+  `).join('');
+}
+
+function openPopup(idx) {
+  activeStock = STOCKS[idx];
+  const popup = document.getElementById('actionPopup');
+  const dim = document.getElementById('popupDim');
+  document.getElementById('popupLogo').style.background = activeStock.color;
+  document.getElementById('popupLogo').textContent = activeStock.abbr;
+  document.getElementById('popupName').textContent = activeStock.sym;
+  const exch = document.getElementById('popupExch');
+  exch.textContent = `NSE ₹${activeStock.price} · ${activeStock.chg} (${activeStock.pct})`;
+  exch.className = 'popup-exch ' + (activeStock.pos ? 'pos' : 'neg');
+  popup.classList.add('open');
+  dim.classList.add('open');
+}
+
+function closePopup() {
+  document.getElementById('actionPopup').classList.remove('open');
+  document.getElementById('popupDim').classList.remove('open');
+}
+
+function openOrder(type) {
+  closePopup();
+  activeOrderType = type;
+  const s = activeStock;
+
+  document.getElementById('orderTitle').textContent = s.sym;
+  const badge = document.getElementById('orderBadge');
+  badge.textContent = type.toUpperCase();
+  badge.className = 'order-type-badge ' + type;
+
+  document.getElementById('orderNsePrice').textContent = '₹' + s.price;
+  document.getElementById('orderBsePrice').textContent = '₹' + s.bse;
+
+  const priceNum = parseFloat(s.price.replace(',',''));
+  document.getElementById('orderAmt').textContent = '₹' + (priceNum * 1).toFixed(2);
+  document.getElementById('orderFee').textContent = '₹' + (priceNum * 0.001).toFixed(2);
+
+  const swipeBtn = document.getElementById('swipeBtn');
+  const swipeText = document.getElementById('swipeText');
+  swipeBtn.className = 'swipe-btn' + (type === 'sell' ? ' sell-btn' : '');
+  swipeText.textContent = type === 'buy' ? 'SWIPE TO BUY' : 'SWIPE TO SELL';
+
+  showView('order');
+}
+
+function triggerIntervention() {
+  const s = activeStock;
+  const isSell = activeOrderType === 'sell';
+  const isBuy  = activeOrderType === 'buy';
+
+  let type = 'mild';
+  if      (isSell && s.biType === 'panic_sell') type = 'panic_sell';
+  else if (isBuy  && s.biType === 'fomo_buy')   type = 'fomo_buy';
+  else if (isBuy  && s.biType === 'panic_sell') type = 'calm_buy';
+  else { finalizeTrade(); return; }
+
+  buildIntervention(type, s);
+  document.getElementById('interventionOverlay').classList.add('open');
+}
+
+function buildIntervention(type, s) {
+  activeInterventionType = type;
+  const overlay = document.getElementById('interventionOverlay');
+  const icon = document.getElementById('biIcon');
+  const title = document.getElementById('biTitle');
+  const sub = document.getElementById('biSub');
+  const alert = document.getElementById('biAlert');
+  const alertEmoji = document.getElementById('biAlertEmoji');
+  const alertTxt = document.getElementById('biAlertTxt');
+  const statsDiv = document.getElementById('biStatRows');
+  const nudge = document.getElementById('biNudge');
+  const nudgeTxt = document.getElementById('biNudgeTxt');
+  const chartWrap = document.getElementById('biChartWrap');
+  const biBars = document.getElementById('biBars');
+  const actions = document.getElementById('biActions');
+
+  if (type === 'panic_sell') {
+    icon.textContent = '⚠️'; icon.className = 'bi-icon';
+    title.textContent = 'Hold on — unusual activity detected';
+    sub.textContent = 'Behavioral signal: possible panic sell';
+    sub.className = 'bi-sub';
+    alert.className = 'bi-alert';
+    alertEmoji.textContent = '📉';
+    alertTxt.className = 'bi-alert-txt';
+    alertTxt.textContent = `Nifty −1.57% · You're selling ${(s.vol > 30 ? '3.2×' : '2.1×')} your avg volume`;
+
+    statsDiv.innerHTML = `
+      <div class="bi-stat-row"><span class="bi-stat-l">Sell volume today</span><span class="bi-stat-r orange-val">${s.vol > 30 ? '3.2×' : '2.1×'} normal</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">Nifty 50 today</span><span class="bi-stat-r red-val">−1.57%</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">Holding period</span><span class="bi-stat-r green-val">11 months</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">Your stated goal</span><span class="bi-stat-r green-val">Long-term wealth</span></div>
+    `;
+
+    nudge.className = 'bi-nudge panic';
+    nudgeTxt.textContent = `You've held ${s.sym} for 11 months as part of your long-term plan. In past corrections of this size, the stock recovered within 6–9 weeks. Is today's drop changing your thesis — or just your mood?`;
+
+    document.getElementById('biChartLabel').textContent = `${s.sym} past corrections & recovery`;
+    biBars.innerHTML = `
+      <div class="bi-bar-col"><div class="bi-bar" style="height:32px;background:#C8E6C9;"></div><div class="bi-bar-lbl">Mar '20<br>→+41%</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:22px;background:#C8E6C9;"></div><div class="bi-bar-lbl">Jun '22<br>→+22%</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:13px;background:#FFAB91;"></div><div class="bi-bar-lbl">Today<br>−1.6%</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:22px;background:#BBDEFB;"></div><div class="bi-bar-lbl">Avg proj<br>+8%</div></div>
+    `;
+    chartWrap.style.display = 'block';
+
+    buildPrediction('panic_sell', s);
+
+    actions.innerHTML = `
+      <div class="bi-btn bi-cancel" onclick="closeIntervention()">Cancel</div>
+      <div class="bi-btn bi-wait" onclick="closeIntervention()">Wait 10 min</div>
+      <div class="bi-btn bi-proceed-sell" onclick="confirmTrade()">Sell anyway</div>
+    `;
+
+  } else if (type === 'fomo_buy') {
+    icon.textContent = '🚀'; icon.className = 'bi-icon fomo';
+    title.textContent = 'Chasing a rally — FOMO detected';
+    sub.textContent = 'Behavioral signal: impulse buy on momentum';
+    sub.className = 'bi-sub fomo';
+    alert.className = 'bi-alert fomo';
+    alertEmoji.textContent = '📈';
+    alertTxt.className = 'bi-alert-txt fomo';
+    alertTxt.textContent = `${s.sym} up ${s.pct} · 4th time checking this stock today`;
+
+    statsDiv.innerHTML = `
+      <div class="bi-stat-row"><span class="bi-stat-l">Times viewed today</span><span class="bi-stat-r orange-val">4× (vs avg 1×)</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">Stock surge (1 week)</span><span class="bi-stat-r orange-val">+11.4% already</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">In your watchlist</span><span class="bi-stat-r green-val">3 days only</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">Research done?</span><span class="bi-stat-r red-val">Not tracked</span></div>
+    `;
+
+    nudge.className = 'bi-nudge';
+    nudgeTxt.textContent = `${s.sym} has already run up 11% this week. Buying into momentum without research is a classic FOMO pattern. Your risk profile is "Balanced" — does this fit your thesis?`;
+
+    document.getElementById('biChartLabel').textContent = 'Entry timing vs historical peaks';
+    biBars.innerHTML = `
+      <div class="bi-bar-col"><div class="bi-bar" style="height:28px;background:#BBDEFB;"></div><div class="bi-bar-lbl">Ideal<br>entry</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:38px;background:#FFF9C4;"></div><div class="bi-bar-lbl">+5%<br>from low</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:46px;background:#FFCCBC;"></div><div class="bi-bar-lbl">Now<br>+11%</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:50px;background:#FFCDD2;"></div><div class="bi-bar-lbl">Peak<br>risk</div></div>
+    `;
+    chartWrap.style.display = 'block';
+
+    buildPrediction('fomo_buy', s);
+
+    actions.innerHTML = `
+      <div class="bi-btn bi-cancel" onclick="closeIntervention()">Cancel</div>
+      <div class="bi-btn bi-wait" onclick="closeIntervention()">Research first</div>
+      <div class="bi-btn bi-proceed-buy" onclick="confirmTrade()">Buy anyway</div>
+    `;
+
+  } else if (type === 'calm_buy') {
+    icon.textContent = '💡'; icon.className = 'bi-icon fomo';
+    title.textContent = `Buying ${s.sym} during a dip`;
+    sub.textContent = 'Behavioral signal: counter-trend buy';
+    sub.className = 'bi-sub fomo';
+    alert.className = 'bi-alert fomo';
+    alertEmoji.textContent = '📉';
+    alertTxt.className = 'bi-alert-txt fomo';
+    alertTxt.textContent = `Nifty −1.57% · ${s.sym} down today — could be opportunity`;
+
+    statsDiv.innerHTML = `
+      <div class="bi-stat-row"><span class="bi-stat-l">Stock drop today</span><span class="bi-stat-r orange-val">${s.chg} (${s.pct})</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">Nifty 50 today</span><span class="bi-stat-r orange-val">−1.57%</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">In your watchlist</span><span class="bi-stat-r green-val">3 months</span></div>
+      <div class="bi-stat-row"><span class="bi-stat-l">Aligns with goal?</span><span class="bi-stat-r green-val">Long-term wealth ✓</span></div>
+    `;
+
+    nudge.className = 'bi-nudge';
+    nudgeTxt.textContent = `Buying ${s.sym} on a down day can be a disciplined move if it fits your long-term plan — not a reaction to fear. Make sure this is intentional, not catching a falling knife.`;
+
+    document.getElementById('biChartLabel').textContent = `${s.sym} — buying dips historically`;
+    biBars.innerHTML = `
+      <div class="bi-bar-col"><div class="bi-bar" style="height:20px;background:#BBDEFB;"></div><div class="bi-bar-lbl">Dip buy<br>Mar '20</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:34px;background:#C8E6C9;"></div><div class="bi-bar-lbl">+41%<br>6 months</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:18px;background:#BBDEFB;"></div><div class="bi-bar-lbl">Dip buy<br>Jun '22</div></div>
+      <div class="bi-bar-col"><div class="bi-bar" style="height:28px;background:#C8E6C9;"></div><div class="bi-bar-lbl">+22%<br>4 months</div></div>
+    `;
+    chartWrap.style.display = 'block';
+
+    buildPrediction('calm_buy', s);
+
+    actions.innerHTML = `
+      <div class="bi-btn bi-cancel" onclick="closeIntervention()">Cancel</div>
+      <div class="bi-btn bi-proceed-buy" style="flex:1.4" onclick="confirmTrade()">Yes, buy intentionally</div>
+    `;
+  }
+}
+
+function sparklinePath(points, w, h) {
+  const min = Math.min(...points), max = Math.max(...points);
+  const range = max - min || 1;
+  const xs = points.map((_, i) => (i / (points.length - 1)) * w);
+  const ys = points.map(p => h - ((p - min) / range) * (h * 0.8) - h * 0.1);
+  return xs.map((x, i) => `${i===0?'M':'L'}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ');
+}
+
+function buildPrediction(type, s) {
+  const wrap = document.getElementById('biPrediction');
+  const cols = document.getElementById('biPredCols');
+  wrap.style.display = 'block';
+
+  let holdPoints, actPoints, holdOutcome, actOutcome, holdSub, actSub, actClass, actHead, holdHead, holdConf, actConf;
+
+  if (type === 'panic_sell') {
+    holdHead  = '📈 If you hold';
+    actHead   = '📉 If you sell now';
+    actClass  = 'sell';
+    // hold: dips then recovers
+    holdPoints = [10, 8.5, 7.8, 8.2, 9.1, 10.4, 11.8, 13.2, 14.1];
+    // sell: locks in loss, misses upside
+    actPoints  = [10, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8];
+    holdOutcome = '+8–14% in 6–9 wks';
+    actOutcome  = 'Lock in −1.6% loss';
+    holdSub    = 'Based on 3 similar corrections in this stock';
+    actSub     = 'Miss potential recovery if market rebounds';
+    holdConf   = '74% confidence';
+    actConf    = 'Historical pattern';
+  } else if (type === 'fomo_buy') {
+    holdHead  = '⏳ If you wait';
+    actHead   = '🛒 If you buy now';
+    actClass  = 'buy-act';
+    holdPoints = [10, 9.4, 8.8, 9.2, 10.1, 11.2, 12.3, 13.1, 13.8];
+    actPoints  = [10, 10.8, 9.6, 8.9, 9.3, 10.1, 10.9, 11.4, 12.0];
+    holdOutcome = 'Better entry ~−5%';
+    actOutcome  = 'Risk of −8–12% dip';
+    holdSub    = 'Momentum stocks often retrace 5–8% post-surge';
+    actSub     = 'Buying at 52-week high — limited upside margin';
+    holdConf   = '68% confidence';
+    actConf    = 'Historical pattern';
+  } else {
+    // calm_buy
+    holdHead  = '⏳ If you wait more';
+    actHead   = '✅ If you buy today';
+    actClass  = 'buy-act';
+    holdPoints = [10, 9.6, 9.2, 9.5, 10.0, 10.8, 11.5, 12.1, 12.6];
+    actPoints  = [10, 9.7, 9.4, 10.2, 11.1, 12.3, 13.4, 14.0, 14.8];
+    holdOutcome = 'Slightly better price';
+    actOutcome  = '+12–18% in 6 months';
+    holdSub    = 'May dip 2–3% more — or recover without you';
+    actSub     = 'Dip buys on this stock avg +14% over 6 months';
+    holdConf   = 'Low conviction';
+    actConf    = '71% confidence';
+  }
+
+  const W = 110, H = 32;
+  const hPath = sparklinePath(holdPoints, W, H);
+  const aPath = sparklinePath(actPoints,  W, H);
+  const holdColor  = '#43A047';
+  const actColor   = type === 'panic_sell' ? '#E53935' : '#1E88E5';
+  const actFillClr = type === 'panic_sell' ? '#FFCDD2' : '#BBDEFB';
+
+  cols.innerHTML = `
+    <div class="pred-card hold-card">
+      <div class="pred-card-head">${holdHead}</div>
+      <svg class="pred-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <path d="${hPath} L${W},${H} L0,${H} Z" fill="#C8E6C9" opacity="0.5"/>
+        <path d="${hPath}" fill="none" stroke="${holdColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${(holdPoints.length-1)/(holdPoints.length-1)*W}" cy="${H - ((holdPoints[holdPoints.length-1]-Math.min(...holdPoints))/(Math.max(...holdPoints)-Math.min(...holdPoints)||1))*(H*0.8)-H*0.1}" r="3" fill="${holdColor}"/>
+      </svg>
+      <div class="pred-outcome">${holdOutcome}</div>
+      <div class="pred-outcome-sub">${holdSub}</div>
+      <div class="pred-confidence"><div class="conf-dot" style="background:${holdColor}"></div>${holdConf}</div>
+    </div>
+    <div class="pred-card act-card ${actClass}">
+      <div class="pred-card-head">${actHead}</div>
+      <svg class="pred-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <path d="${aPath} L${W},${H} L0,${H} Z" fill="${actFillClr}" opacity="0.5"/>
+        <path d="${aPath}" fill="none" stroke="${actColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${(actPoints.length-1)/(actPoints.length-1)*W}" cy="${H - ((actPoints[actPoints.length-1]-Math.min(...actPoints))/(Math.max(...actPoints)-Math.min(...actPoints)||1))*(H*0.8)-H*0.1}" r="3" fill="${actColor}"/>
+      </svg>
+      <div class="pred-outcome">${actOutcome}</div>
+      <div class="pred-outcome-sub">${actSub}</div>
+      <div class="pred-confidence"><div class="conf-dot" style="background:${actColor}"></div>${actConf}</div>
+    </div>
+  `;
+}
+
+function closeIntervention() {
+  document.getElementById('interventionOverlay').classList.remove('open');
+}
+
+// ── COOL-OFF ENGINE ──────────────────────────────────────────────
+let cooloffTimer = null;
+let cooloffPending = null; // stores the trade params
+
+// Severity config keyed by intervention type
+const COOLOFF_CONFIG = {
+  panic_sell: {
+    duration: 30,
+    severity: 'high',
+    badgeClass: 'severity-high',
+    badgeLabel: '🔴 High-risk override',
+    headline: '30-second cool-off period',
+    subtext: 'You\'re overriding a panic-sell alert — one of the most common behavioral mistakes. A brief pause is required.',
+    tip: 'Studies show 78% of panic-sell overrides are regretted within 48 hours. Markets often recover within weeks.',
+    ringColor: '#C62828',
+    btnUnlocked: 'unlocked-sell',
+    proceedLabel: 'Confirm sell order',
+  },
+  fomo_buy: {
+    duration: 20,
+    severity: 'medium',
+    badgeClass: 'severity-medium',
+    badgeLabel: '🟠 Medium-risk override',
+    headline: '20-second cool-off period',
+    subtext: 'You\'re buying at a 52-week high after a momentum surge. A short pause before this FOMO buy is required.',
+    tip: 'Momentum stocks retrace 5–8% post-surge in 68% of cases. Are you buying value or chasing the move?',
+    ringColor: '#E65100',
+    btnUnlocked: 'unlocked-buy',
+    proceedLabel: 'Confirm buy anyway',
+  },
+  calm_buy: {
+    duration: 10,
+    severity: 'low',
+    badgeClass: 'severity-low',
+    badgeLabel: '🟣 Low friction check',
+    headline: '10-second confirmation pause',
+    subtext: 'This looks like a calm, intentional decision. Just a quick moment to confirm before the order goes through.',
+    tip: 'This buy aligns with your long-term goal. Dip buys on this stock have averaged +14% over 6 months.',
+    ringColor: '#7B1FA2',
+    btnUnlocked: 'unlocked-buy',
+    proceedLabel: 'Yes, confirm buy',
+  },
+};
+
+function confirmTrade() {
+  // Instead of placing trade immediately — trigger cool-off based on intervention type
+  const cfg = COOLOFF_CONFIG[activeInterventionType] || COOLOFF_CONFIG['panic_sell'];
+  cooloffPending = { stock: activeStock, type: activeOrderType };
+
+  // Close intervention sheet first
+  closeIntervention();
+
+  // Configure cool-off card
+  const badge = document.getElementById('cooloffBadge');
+  badge.className = 'cooloff-severity-badge ' + cfg.badgeClass;
+  badge.textContent = cfg.badgeLabel;
+
+  document.getElementById('cooloffHeadline').textContent = cfg.headline;
+  document.getElementById('cooloffSubtext').textContent = cfg.subtext;
+  document.getElementById('cooloffTipText').textContent = cfg.tip;
+
+  const ring = document.getElementById('cooloffRing');
+  const circumference = 238.76;
+  ring.style.stroke = cfg.ringColor;
+  ring.style.strokeDashoffset = '0';
+
+  const secEl = document.getElementById('cooloffSeconds');
+  secEl.textContent = cfg.duration;
+
+  const proceedBtn = document.getElementById('cooloffProceedBtn');
+  proceedBtn.className = 'cooloff-proceed-btn locked';
+  document.getElementById('cooloffProceedLabel').textContent = `Confirm in ${cfg.duration}s…`;
+
+  // Show overlay
+  document.getElementById('cooloffOverlay').classList.add('open');
+
+  // Countdown
+  let remaining = cfg.duration;
+  // Force reflow so transition starts fresh
+  ring.style.transition = 'none';
+  ring.style.strokeDashoffset = '0';
+  requestAnimationFrame(() => {
+    ring.style.transition = `stroke-dashoffset ${cfg.duration}s linear`;
+    ring.style.strokeDashoffset = String(circumference);
+  });
+
+  if (cooloffTimer) clearInterval(cooloffTimer);
+  cooloffTimer = setInterval(() => {
+    remaining--;
+    secEl.textContent = remaining;
+
+    // Colour shift: green as it nears zero
+    const progress = 1 - (remaining / cfg.duration);
+    if (progress > 0.66) {
+      ring.style.stroke = '#2E7D32';
+    } else if (progress > 0.33) {
+      ring.style.stroke = '#F57F17';
+    }
+
+    if (remaining <= 0) {
+      clearInterval(cooloffTimer);
+      cooloffTimer = null;
+      // Unlock button
+      proceedBtn.className = 'cooloff-proceed-btn ' + cfg.btnUnlocked;
+      document.getElementById('cooloffProceedLabel').textContent = cfg.proceedLabel;
+      secEl.textContent = '✓';
+    }
+  }, 1000);
+}
+
+function cancelCooloff() {
+  if (cooloffTimer) { clearInterval(cooloffTimer); cooloffTimer = null; }
+  document.getElementById('cooloffOverlay').classList.remove('open');
+  cooloffPending = null;
+}
+
+function finalizeTrade(s, type) {
+  if (!s) { s = activeStock; type = activeOrderType; }
+  const priceNum = parseFloat(s.price.replace(',',''));
+
+  document.getElementById('confirmCircle').className = 'confirm-circle' + (type === 'sell' ? ' sell-confirm' : '');
+  document.getElementById('confirmCircle').textContent = type === 'sell' ? '🔴' : '✅';
+  document.getElementById('confirmTitle').textContent = type === 'buy' ? 'Order Placed!' : 'Sell Order Placed!';
+  document.getElementById('confirmSub').textContent = `Your ${type} order for ${s.sym} has been submitted to NSE.`;
+  document.getElementById('confStock').textContent = s.sym;
+  const confType = document.getElementById('confType');
+  confType.textContent = `${type.toUpperCase()} — Market`;
+  confType.className = 'conf-val ' + (type === 'buy' ? 'green' : 'red');
+  document.getElementById('confQty').textContent = '1 share';
+  document.getElementById('confPrice').textContent = '₹' + s.price;
+  document.getElementById('confAmt').textContent = '₹' + (priceNum * 1.001).toFixed(2);
+
+  const prText = document.getElementById('prText');
+  if (type === 'sell') {
+    prText.textContent = `You overrode the behavioral alert and waited through the cool-off for ${s.sym}. We've noted this. If the stock recovers, review what drove this decision in your behavioral history.`;
+    document.getElementById('postReflection').style.background = '#FFF8E1';
+    document.getElementById('postReflection').style.borderColor = '#FFE082';
+    document.querySelector('.pr-head').style.color = '#F57F17';
+    document.querySelector('.pr-head').textContent = '⚡ Post-trade reflection';
+    prText.style.color = '#4E342E';
+  } else {
+    prText.textContent = `This trade has been logged. Your behavioral score will reflect this decision.`;
+    document.getElementById('postReflection').style.background = '#E8F5E9';
+    document.getElementById('postReflection').style.borderColor = '#C8E6C9';
+    document.querySelector('.pr-head').style.color = '#2E7D32';
+    document.querySelector('.pr-head').textContent = '🧠 Post-trade reflection';
+    prText.style.color = '#1B5E20';
+  }
+
+  showView('confirm');
+}
+
+function proceedAfterCooloff() {
+  const btn = document.getElementById('cooloffProceedBtn');
+  if (btn.classList.contains('locked')) return; // guard
+
+  document.getElementById('cooloffOverlay').classList.remove('open');
+  if (!cooloffPending) return;
+
+  const s = cooloffPending.stock;
+  const type = cooloffPending.type;
+  cooloffPending = null;
+
+  finalizeTrade(s, type);
+}
+
+function showWatchlist() {
+  showView('watchlist', true);
+}
+
+function showView(name, back=false) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active', 'back-anim'));
+  const el = document.getElementById('view-' + name);
+  if (back) el.classList.add('back-anim');
+  el.classList.add('active');
+  document.getElementById('screenBody').scrollTop = 0;
+}
+
+function goBack() {
+  showView('watchlist', true);
+}
+
+buildStockList();
+</script>
+</body>
+</html>
